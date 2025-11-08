@@ -6,6 +6,7 @@ Thank you for your interest in contributing! Here's how to get started.
 
 ### Prerequisites
 - Python 3.8+
+- GNU make
 - [uv](https://github.com/astral-sh/uv) (fast Python package manager)
 
 ### Quick Start
