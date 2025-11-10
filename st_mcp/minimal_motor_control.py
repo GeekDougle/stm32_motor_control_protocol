@@ -4,11 +4,13 @@ Minimal motor control script for STM32 MCPS.
 This script implements the minimal sequence needed to start a motor in velocity mode.
 """
 
-import serial
-import time
 import signal
 import sys
+import time
 from binascii import unhexlify
+
+import serial
+
 
 class MinimalMotorControl:
     def __init__(self, port="/dev/ttyACM0", baudrate=1843200):
@@ -16,7 +18,7 @@ class MinimalMotorControl:
         self.baudrate = baudrate
         self.serial = None
         self.running = True
-        
+
         # Setup signal handler for clean exit
         signal.signal(signal.SIGINT, self.signal_handler)
 
@@ -39,13 +41,13 @@ class MinimalMotorControl:
                 bytesize=serial.EIGHTBITS,
                 parity=serial.PARITY_NONE,
                 stopbits=serial.STOPBITS_ONE,
-                timeout=1
+                timeout=1,
             )
-            
+
             # Clear any pending data
             self.serial.reset_input_buffer()
             self.serial.reset_output_buffer()
-            
+
             print(f"Connected to {self.port}")
             return True
         except serial.SerialException as e:
@@ -54,12 +56,13 @@ class MinimalMotorControl:
 
     def send_command(self, command, expect_response=True, response_length=4):
         """Send a command and optionally wait for response"""
+        assert self.serial is not None, "Serial port object cannot be None here."
         try:
             # Convert hex string to bytes, removing spaces
             cmd_bytes = unhexlify(command.replace(" ", ""))
             self.serial.write(cmd_bytes)
             print(f"Sent: {command}")
-            
+
             if expect_response:
                 # Wait a bit before reading response
                 time.sleep(0.1)
@@ -79,27 +82,27 @@ class MinimalMotorControl:
     def establish_connection(self):
         """Perform the connection sequence"""
         print("\nEstablishing connection...")
-        
+        assert self.serial is not None, "Serial port object cannot be None here."
         # Initial beacon exchange
         self.send_command("55 FF FF 77")
         response = self.serial.read(4)  # Wait for beacon response
         if response:
             response_hex = " ".join([f"{b:02X}" for b in response])
             print(f"Beacon response: {response_hex}")
-            
+
             # Echo the response back
             self.send_command(response_hex)
-            
+
             # Wait for confirmation
             confirm = self.serial.read(4)
             if confirm:
                 confirm_hex = " ".join([f"{b:02X}" for b in confirm])
                 print(f"Confirmation: {confirm_hex}")
-                
+
                 # Send connection request
                 self.send_command("06 00 00 60")
                 return True
-        
+
         print("Connection sequence failed")
         return False
 
@@ -119,7 +122,9 @@ class MinimalMotorControl:
         # Send multiple times like in successful test
         for _ in range(5):
             time.sleep(1.6)  # Match timing from successful test
-            self.send_command("E9 02 00 A0 11 00 19 00 59 00 59 1B 99 00 91 02", expect_response=False)
+            self.send_command(
+                "E9 02 00 A0 11 00 19 00 59 00 59 1B 99 00 91 02", expect_response=False
+            )
 
     def disconnect(self):
         """Send disconnect command"""
@@ -130,20 +135,20 @@ class MinimalMotorControl:
         """Main execution sequence"""
         if not self.connect():
             return
-        
+
         try:
             if self.establish_connection():
                 print("Connection established")
                 self.configure_velocity_mode()
                 self.set_velocity()
-                
+
                 print("\nMotor should now be running")
                 print("Press Ctrl+C to stop and exit")
-                
+
                 # Keep the script running until Ctrl+C
                 while self.running:
                     time.sleep(0.1)
-                    
+
         except Exception as e:
             print(f"Error during execution: {e}")
         finally:
@@ -151,9 +156,11 @@ class MinimalMotorControl:
                 self.disconnect()
                 self.serial.close()
 
+
 def main():
     controller = MinimalMotorControl()
     controller.run()
+
 
 if __name__ == "__main__":
     main()
